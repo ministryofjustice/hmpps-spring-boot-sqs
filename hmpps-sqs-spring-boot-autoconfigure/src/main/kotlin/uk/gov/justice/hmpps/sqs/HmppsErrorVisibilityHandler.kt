@@ -10,6 +10,7 @@ import software.amazon.awssdk.services.sqs.model.MessageAttributeValue
 import tools.jackson.core.ObjectReadContext
 import tools.jackson.core.type.TypeReference
 import tools.jackson.databind.json.JsonMapper
+import kotlin.random.Random
 import software.amazon.awssdk.services.sqs.model.Message as SqsMessage
 
 class HmppsErrorVisibilityHandler(
@@ -29,12 +30,18 @@ class HmppsErrorVisibilityHandler(
       }
       ?: hmppsSqsProperties.defaultErrorVisibilityTimeout
 
-    val nextTimeoutSeconds = when {
+    val configuredTimeoutSeconds = when {
       receiveCount == queue.maxReceiveCount -> 0
       receiveCount <= timeouts.size -> timeouts[receiveCount - 1]
       timeouts.isNotEmpty() -> timeouts.last()
       else -> 0
     }
+    val percentageJitter = hmppsSqsProperties.queues[queue.id]?.percentageJitter
+      ?: hmppsSqsProperties.percentageJitter
+    val maximumJitterSeconds = configuredTimeoutSeconds.toLong() * percentageJitter / 100
+    val nextTimeoutSeconds = (configuredTimeoutSeconds.toLong() + Random.nextLong(maximumJitterSeconds + 1))
+      .coerceAtMost(Int.MAX_VALUE.toLong())
+      .toInt()
 
     if (queue.maxReceiveCount == null) {
       log.warn("No max receive count configured for queue {}", queue.id)

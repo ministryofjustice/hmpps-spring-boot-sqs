@@ -3,10 +3,12 @@ package uk.gov.justice.hmpps.sqs
 import com.microsoft.applicationinsights.TelemetryClient
 import io.awspring.cloud.sqs.listener.QueueMessageVisibility
 import io.awspring.cloud.sqs.listener.SqsHeaders
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -54,6 +56,38 @@ class HmppsErrorVisibilityHandlerTest(@param:Autowired private val jsonMapper: J
     handler.setErrorVisibilityTimeout(aMessage(), someQueue)
 
     verify(queueMessageVisibility).changeTo(1)
+  }
+
+  @Test
+  fun `should add random jitter up to the configured global percentage`() {
+    val properties = HmppsSqsProperties(
+      defaultErrorVisibilityTimeout = listOf(60),
+      percentageJitter = 50,
+      queues = mapOf("some-queue-id" to HmppsSqsProperties.QueueConfig("some-queue")),
+    )
+    val handler = aHandler(jsonMapper, properties)
+
+    handler.setErrorVisibilityTimeout(aMessage(), someQueue)
+
+    val timeout = argumentCaptor<Int>()
+    verify(queueMessageVisibility).changeTo(timeout.capture())
+    assertThat(timeout.firstValue).isBetween(60, 90)
+  }
+
+  @Test
+  fun `should use queue percentage jitter instead of the global value`() {
+    val properties = HmppsSqsProperties(
+      defaultErrorVisibilityTimeout = listOf(60),
+      percentageJitter = 100,
+      queues = mapOf(
+        "some-queue-id" to HmppsSqsProperties.QueueConfig("some-queue", percentageJitter = 0),
+      ),
+    )
+    val handler = aHandler(jsonMapper, properties)
+
+    handler.setErrorVisibilityTimeout(aMessage(), someQueue)
+
+    verify(queueMessageVisibility).changeTo(60)
   }
 
   @Test

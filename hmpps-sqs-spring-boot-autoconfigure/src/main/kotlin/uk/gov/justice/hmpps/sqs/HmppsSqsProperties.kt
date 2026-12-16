@@ -11,6 +11,7 @@ data class HmppsSqsProperties(
   val topics: Map<String, TopicConfig> = mapOf(),
   val useWebToken: Boolean = true,
   val defaultErrorVisibilityTimeout: List<Int> = listOf(0),
+  val percentageJitter: Int = 0,
 ) {
   data class QueueConfig(
     val queueName: String,
@@ -26,6 +27,7 @@ data class HmppsSqsProperties(
     val errorVisibilityTimeout: List<Int>? = null,
     val propagateTracing: Boolean = true,
     val eventErrorVisibilityTimeout: Map<String, List<Int>>? = null,
+    val percentageJitter: Int? = null,
   ) {
     fun isFifo(): Boolean = queueName.endsWith(".fifo")
   }
@@ -45,12 +47,14 @@ data class HmppsSqsProperties(
   }
 
   init {
+    percentageJitterMustBeInRange("percentageJitter", percentageJitter)
     queues.forEach { (queueId, queueConfig) ->
       queueIdMustBeLowerCase(queueId)
       queueNamesMustExist(queueId, queueConfig)
       awsQueueSecretsMustExist(queueId, queueConfig)
       localstackTopicSubscriptionsMustExist(queueConfig, queueId)
       checkFifoQueues(queueConfig)
+      queueConfig.percentageJitter?.let { percentageJitterMustBeInRange("queues.$queueId.percentageJitter", it) }
     }
     topics.forEach { (topicId, topicConfig) ->
       topicIdMustBeLowerCase(topicId)
@@ -59,6 +63,12 @@ data class HmppsSqsProperties(
     }
     checkForAwsDuplicateValues()
     checkForLocalStackDuplicateValues()
+  }
+
+  private fun percentageJitterMustBeInRange(propertyName: String, percentageJitter: Int) {
+    if (percentageJitter !in 0..100) {
+      throw InvalidHmppsSqsPropertiesException("$propertyName must be between 0 and 100")
+    }
   }
 
   private fun queueIdMustBeLowerCase(queueId: String) {
