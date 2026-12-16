@@ -548,6 +548,19 @@ class HmppsSqsPropertiesTest {
       assertThat(properties.queues["queue-id"]?.errorVisibilityTimeout).isNull()
       assertThat(properties.queues["queue-id"]?.eventErrorVisibilityTimeout).isNull()
     }
+
+    @Test
+    fun `percentage jitter must be between zero and one hundred`() {
+      assertThatThrownBy {
+        HmppsSqsProperties(percentageJitter = 101)
+      }.isInstanceOf(InvalidHmppsSqsPropertiesException::class.java)
+        .hasMessageContaining("percentageJitter must be between 0 and 100")
+
+      assertThatThrownBy {
+        HmppsSqsProperties(queues = mapOf("queue-id" to QueueConfig("name", percentageJitter = -1)))
+      }.isInstanceOf(InvalidHmppsSqsPropertiesException::class.java)
+        .hasMessageContaining("queues.queue-id.percentageJitter must be between 0 and 100")
+    }
   }
 
   private fun validAwsQueueConfig(index: Int = 1) = QueueConfig(queueName = "name$index", queueAccessKeyId = "key$index", queueSecretAccessKey = "secret$index", dlqName = "dlqName$index", dlqAccessKeyId = "dlqKey$index", dlqSecretAccessKey = "dlqSecret$index")
