@@ -11,7 +11,7 @@ plugins {
 
 allprojects {
   group = "uk.gov.justice.service.hmpps"
-  version = "7.7.0-beta"
+  version = "7.7.0"
   repositories {
     mavenCentral()
   }
